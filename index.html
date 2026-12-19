@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#0b1021" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Yıldız Kâşifi: Astro Kedi</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -150,7 +153,6 @@
     .theme-card canvas { width: 100%; height: 90px; border-radius: 11px; display: block; margin-bottom: 6px; }
     .theme-name { font-size: 13px; font-weight: 700; }
 
-    /* Mağaza & Sekmeler */
     .tab-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .tab-btn {
       background: #1b274d; color: #cbd7ff; border: 1.5px solid rgba(255,255,255,0.18);
@@ -502,21 +504,6 @@
 
   <script>
     (() => {
-      try {
-        const manifest = {
-          name: 'Yıldız Kâşifi: Astro Kedi',
-          short_name: 'Yıldız Kâşifi',
-          display: 'standalone',
-          background_color: '#0b1021',
-          theme_color: '#0b1021'
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = URL.createObjectURL(blob);
-        document.head.appendChild(link);
-      } catch {}
-
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
       const $ = (id) => document.getElementById(id);
