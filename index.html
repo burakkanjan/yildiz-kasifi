@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1021" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Yıldız Kâşifi - Ana Sayfa</title>
+  <style>
+    body { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:16px; overflow-y:auto; gap:14px; }
+    .hub-card {
+      background: rgba(18, 26, 54, 0.95); border: 2px solid rgba(114, 239, 221, 0.7);
+      border-radius: 24px; width: min(780px, 95vw); padding: 22px 20px; text-align: center;
+    }
+    .hub-card h1 { margin: 0 0 6px; font-size: 26px; color: #ffd166; }
+    .input-box {
+      width: 100%; max-width: 340px; padding: 12px 14px; border-radius: 12px;
+      border: 2px solid rgba(114,239,221,0.5); background: #0c1329; color: #fff;
+      font-size: 16px; font-weight: 700; text-align: center; user-select: text; margin: 10px 0 6px;
+    }
+    .device-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 420px; margin: 0 auto 12px; }
+    .device-btn {
+      background: #182347; border: 2px solid rgba(255,255,255,0.22); border-radius: 16px;
+      padding: 12px 10px; color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800;
+    }
+    .device-btn.selected { border-color: #72efdd; background: rgba(114,239,221,0.18); }
+    .info-ticker {
+      margin: 0 auto 14px; max-width: 460px; font-size: 12px; color: #ffe599; min-height: 40px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 209, 102, 0.12); border: 1px solid rgba(255, 209, 102, 0.4);
+      border-radius: 12px; padding: 6px 10px;
+    }
+  </style>
+</head>
+<body class="bg-space">
+  <div class="hub-card" id="startCard">
+    <h1>🚀 Yıldız Kâşifi</h1>
+    <div id="stepLogin">
+      <p style="color:#cbd7ff;margin:4px 0 10px;">Başlamadan önce benzersiz kullanıcı adını gir ve cihaz modunu seç.</p>
+      <input type="text" id="usernameInput" class="input-box" maxlength="18" placeholder="Kullanıcı adı gir" autocomplete="off" />
+      <div id="nameError" style="color:#ff758f;font-size:12.5px;font-weight:700;min-height:18px;margin-bottom:8px;"></div>
+      <div class="device-grid">
+        <button type="button" class="device-btn selected" id="choosePhone"><span>📱 Telefon</span><small style="color:#b7c8ff;">Zorluk: 5→6→7...</small></button>
+        <button type="button" class="device-btn" id="choosePc"><span>💻 Bilgisayar</span><small style="color:#b7c8ff;">PC Akışı · 5→7→9...</small></button>
+      </div>
+      <div class="info-ticker" id="startInfoTicker">💡 İpucu: Yıldızları toplayıp her 45 puanda 1 coin kazanırsın!</div>
+      <button type="button" class="primary-btn" id="btnStartGame" style="min-width:230px;">Oyuna Başla</button>
+    </div>
+
+    <div id="stepGames" class="hidden">
+      <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+        <div class="pill">👤 <span id="showUser">-</span></div>
+        <div class="pill coin-pill">🪙 <span id="coinVal">0</span></div>
+        <button class="hud-btn" id="btnShop">🛒 Mağaza</button>
+        <button class="hud-btn" id="btnTheme">🎨 Tema</button>
+        <a class="hud-btn" href="./skorlar.html">🏆 Skor Tablosu</a>
+        <button class="hud-btn" id="btnPanel">🛡️ Panel</button>
+        <button class="hud-btn" id="btnEditName">✏️ İsim</button>
+      </div>
+      <div class="game-grid">
+        <a class="game-card" href="./ana-oyun.html"><strong>⭐ Yıldız Kâşifi</strong><small>Orijinal ana oyun • 45 puan = 1 coin</small></a>
+        <a class="game-card" href="./meteor.html"><strong>☄️ Meteor Kaçışı</strong><small>Meteorlardan kaç • 45 puan = 1 coin</small></a>
+        <a class="game-card" href="./eslestirme.html"><strong>🧠 Uzay Kargo Eşleştirme</strong><small>Kartları eşleştir • 45 puan = 1 coin</small></a>
+        <a class="game-card" href="./lazer.html"><strong>🎯 Lazer Hedef Vurma</strong><small>Hedefleri vur • 60 puan = 1 coin</small></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Genel Skor Listesi (İlk 100) -->
+  <div class="hub-card" id="globalBoardCard" style="text-align:left;">
+    <div class="board-header">
+      <h3 style="margin:0;color:#ffd166;">🌐 Genel Skor Listesi (İlk 100)</h3>
+      <button type="button" id="btnReloadBoard" class="reload-btn" title="Listeyi yenile" aria-label="Listeyi yenile">↻</button>
+    </div>
+    <div style="font-size:12px;color:#cbd7ff;margin:6px 0 10px;">
+      4 oyunun en yüksek puan ortalaması: <strong id="myAvgScore">0</strong>
+    </div>
+    <div style="max-height:320px;overflow-y:auto;">
+      <table class="leaderboard-table">
+        <thead><tr><th>#</th><th>Oyuncu</th><th>Ortalama</th></tr></thead>
+        <tbody id="globalBoardBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Mağaza -->
+  <div id="shopModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3>🛒 Mağaza</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="pill coin-pill">🪙 <span id="shopCoinVal">0</span></div>
+          <button class="close-btn" onclick="document.getElementById('shopModal').classList.add('hidden')">×</button>
+        </div>
+      </div>
+      <div class="tab-row">
+        <button type="button" class="tab-btn active" data-shop-tab="upgrades">⬆️ Yükseltmeler</button>
+        <button type="button" class="tab-btn" data-shop-tab="chars">🐱 Karakterler</button>
+        <button type="button" class="tab-btn" data-shop-tab="music">🎵 Fon Müzikleri</button>
+        <button type="button" class="tab-btn" data-shop-tab="finish">🏁 Oyunu Bitir</button>
+      </div>
+      <div id="shopContent" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- 18 Tema -->
+  <div id="themeModal" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <div class="modal-header"><h3>🎨 Tema Seçimi (18 Tema)</h3><button class="close-btn" onclick="document.getElementById('themeModal').classList.add('hidden')">×</button></div>
+      <div id="themeGrid" class="theme-grid"></div>
+    </div>
+  </div>
+
+  <!-- Panel -->
+  <div id="panelModal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="width:min(460px,94vw);">
+      <div class="modal-header"><h3>🛡️ Kontrol Paneli</h3><button class="close-btn" onclick="document.getElementById('panelModal').classList.add('hidden')">×</button></div>
+      <div class="panel-box">
+        <div id="panelAuthBox" class="panel-row" style="justify-content:center;">
+          <input type="password" id="panelPassInput" inputmode="numeric" maxlength="10" placeholder="Şifre" />
+          <button class="hud-btn" id="btnUnlockPanel">Giriş Yap</button>
+        </div>
+        <div id="panelControlsBox" class="hidden">
+          <div class="panel-row"><label>Bölüm (1-1000)</label><input type="number" id="panelChapterInput" min="1" max="1000" value="1" /><button class="hud-btn" id="btnPanelJump">Kaydet</button></div>
+          <div class="panel-row" style="margin-top:8px;"><label>Zorluk</label><input type="number" id="panelDiffInput" min="5" max="99" value="5" /><button class="primary-btn" id="btnPanelDiff">Uygula</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./ortak.js"></script>
+  <script>
+    let st = YK.loadState();
+    let cachedBoard = [];
+    let infoIdx = 0;
+    setInterval(() => {
+      infoIdx = (infoIdx + 1) % YK.START_INFOS.length;
+      document.getElementById('startInfoTicker').textContent = YK.START_INFOS[infoIdx];
+    }, 3600);
+
+    const uIn = document.getElementById('usernameInput');
+    const nameErr = document.getElementById('nameError');
+    uIn.value = ''; // Otomatik isim doldurma yok
+
+    let selectedDevice = st.device || 'mobile';
+    const syncDev = () => {
+      document.getElementById('choosePhone').classList.toggle('selected', selectedDevice === 'mobile');
+      document.getElementById('choosePc').classList.toggle('selected', selectedDevice === 'desktop');
+    };
+    syncDev();
+    document.getElementById('choosePhone').onclick = () => { selectedDevice = 'mobile'; syncDev(); };
+    document.getElementById('choosePc').onclick = () => { selectedDevice = 'desktop'; syncDev(); };
+
+    const syncTop = () => {
+      st = YK.loadState();
+      document.getElementById('showUser').textContent = st.username || '-';
+      document.getElementById('coinVal').textContent = st.coins;
+      document.getElementById('shopCoinVal').textContent = st.coins;
+      document.getElementById('myAvgScore').textContent = YK.calcAverageScore();
+    };
+
+    function renderGlobalBoard(rows) {
+      syncTop();
+      const myName = String(st.username || '').trim().toLocaleLowerCase('tr');
+      const myAvg = YK.calcAverageScore();
+      const filtered = rows.filter(r => String(r.user || '').trim().toLocaleLowerCase('tr') !== myName);
+      if (myName) filtered.push({ user: st.username.trim(), avg: myAvg, isMe: true });
+
+      const top100 = filtered
+        .map(r => ({
+          user: String(r.user || '').trim(),
+          avg: Number(r.avg) || 0,
+          isMe: Boolean(r.isMe) || String(r.user || '').trim().toLocaleLowerCase('tr') === myName
+        }))
+        .filter(r => r.user.length > 0)
+        .sort((a, b) => b.avg - a.avg)
+        .slice(0, 100);
+
+      const tb = document.getElementById('globalBoardBody');
+      tb.innerHTML = '';
+      if (!top100.length) {
+        tb.innerHTML = '<tr><td colspan="3">Henüz genel skor kaydı yok.</td></tr>';
+        return;
+      }
+      top100.forEach((r, i) => {
+        const nameText = r.isMe ? `(sen) ${r.user}` : r.user;
+        tb.innerHTML += `<tr><td>${i + 1}</td><td>${nameText}</td><td>${r.avg}</td></tr>`;
+      });
+    }
+
+    async function loadGlobalBoard() {
+      const btn = document.getElementById('btnReloadBoard');
+      btn.classList.add('spinning');
+      try {
+        cachedBoard = await YK.fetchRemoteBoard();
+        renderGlobalBoard(cachedBoard);
+      } catch {
+        renderGlobalBoard(cachedBoard);
+        YK.showToast('skorlar.json okunamadı');
+      } finally {
+        setTimeout(() => btn.classList.remove('spinning'), 300);
+      }
+    }
+    document.getElementById('btnReloadBoard').onclick = loadGlobalBoard;
+
+    const showGames = () => {
+      syncTop();
+      renderGlobalBoard(cachedBoard);
+      document.getElementById('stepLogin').classList.add('hidden');
+      document.getElementById('stepGames').classList.remove('hidden');
+    };
+
+    document.getElementById('btnStartGame').onclick = () => {
+      const candidate = (uIn.value || '').trim().slice(0, 18);
+      if (!candidate) {
+        nameErr.textContent = 'Lütfen bir kullanıcı adı gir.';
+        return;
+      }
+      st = YK.loadState();
+      if (YK.isNameTaken(cachedBoard, candidate, st.username)) {
+        nameErr.textContent = 'Bu kullanıcı adı zaten alınmış.';
+        return;
+      }
+      nameErr.textContent = '';
+      st.username = candidate;
+      st.device = selectedDevice;
+      YK.saveState(st);
+      YK.requestFsAndLandscape();
+      showGames();
+    };
+    document.getElementById('btnEditName').onclick = () => {
+      uIn.value = st.username || '';
+      nameErr.textContent = '';
+      document.getElementById('stepGames').classList.add('hidden');
+      document.getElementById('stepLogin').classList.remove('hidden');
+    };
+
+    // Mağaza
+    let shopTab = 'upgrades';
+    const upgLvl = id => Number(st.upgrades[id]) || 0;
+    const renderShop = () => {
+      syncTop();
+      const box = document.getElementById('shopContent'); box.innerHTML = '';
+      if (shopTab === 'upgrades') {
+        YK.SHOP_UPGRADES.forEach(u => {
+          const lvl = upgLvl(u.id), maxed = lvl >= u.max, price = u.base + lvl * u.step;
+          const card = document.createElement('div'); card.className = 'shop-card';
+          card.innerHTML = `<div><strong>${u.name} (Sv.${lvl}/${u.max})</strong><br/><small>${u.desc}</small></div>`;
+          const btn = document.createElement('button');
+          btn.className = maxed ? 'hud-btn locked' : 'primary-btn';
+          btn.textContent = maxed ? 'Maksimum' : `Al • 🪙 ${price}`;
+          btn.disabled = maxed;
+          btn.onclick = () => {
+            if (st.coins < price) { YK.showToast(`Yetersiz coin! (${price} gerek)`); return; }
+            st.coins -= price; st.upgrades[u.id] = lvl + 1; YK.saveState(st); YK.beep(660,0.08,'triangle'); renderShop();
+          };
+          card.appendChild(btn); box.appendChild(card);
+        });
+      }
+      if (shopTab === 'chars') {
+        YK.SHOP_CHARS.forEach(ch => {
+          const owned = st.ownedChars.includes(ch.id), active = st.activeCharId === ch.id;
+          const card = document.createElement('div'); card.className = 'shop-card';
+          card.innerHTML = `<div><strong>${ch.name}</strong><br/><small>${ch.desc}</small></div>`;
+          const btn = document.createElement('button');
+          btn.className = active ? 'hud-btn locked' : 'primary-btn';
+          btn.textContent = active ? 'Kullanımda' : (owned ? 'Seç' : `Al • 🪙 ${ch.price}`);
+          btn.onclick = () => {
+            if (owned) { st.activeCharId = ch.id; YK.saveState(st); renderShop(); return; }
+            if (st.coins < ch.price) { YK.showToast(`Yetersiz coin! (${ch.price} gerek)`); return; }
+            st.coins -= ch.price; st.ownedChars.push(ch.id); st.activeCharId = ch.id; YK.saveState(st); renderShop();
+          };
+          card.appendChild(btn); box.appendChild(card);
+        });
+      }
+      if (shopTab === 'music') {
+        YK.SHOP_MUSIC.forEach(m => {
+          const owned = st.ownedMusic.includes(m.id), active = st.activeMusicId === m.id;
+          const card = document.createElement('div'); card.className = 'shop-card';
+          card.innerHTML = `<div><strong>${m.name}</strong><br/><small>${m.desc}</small></div>`;
+          const btn = document.createElement('button');
+          btn.className = active ? 'hud-btn locked' : 'primary-btn';
+          btn.textContent = active ? 'Seçili' : (owned ? 'Seç' : `Al • 🪙 ${m.price}`);
+          btn.onclick = () => {
+            if (owned) { st.activeMusicId = m.id; YK.saveState(st); renderShop(); return; }
+            if (st.coins < m.price) { YK.showToast(`Yetersiz coin! (${m.price} gerek)`); return; }
+            st.coins -= m.price; st.ownedMusic.push(m.id); st.activeMusicId = m.id; YK.saveState(st); renderShop();
+          };
+          card.appendChild(btn); box.appendChild(card);
+        });
+      }
+      if (shopTab === 'finish') {
+        const cnt = YK.SHOP_UPGRADES.filter(u => upgLvl(u.id) > 0).length;
+        const ready = cnt >= YK.FINISH_REQ_UPGRADES;
+        const card = document.createElement('div'); card.className = 'shop-card finish-card';
+        card.innerHTML = `<div><strong>🏆 Oyunu Bitir (Büyük Final)</strong><br/><small>Yükseltme: <b>${cnt}/${YK.FINISH_REQ_UPGRADES}</b><br/>Ücret: <b>${YK.FINISH_PRICE} Coin</b></small></div>`;
+        const btn = document.createElement('button');
+        btn.className = ready ? 'primary-btn' : 'hud-btn locked';
+        btn.textContent = ready ? `Bitir • 🪙 ${YK.FINISH_PRICE}` : `Kilitli (${cnt}/${YK.FINISH_REQ_UPGRADES})`;
+        btn.onclick = () => {
+          if (!ready) { YK.showToast(`En az ${YK.FINISH_REQ_UPGRADES} yükseltme açmalısın!`); return; }
+          if (st.coins < YK.FINISH_PRICE) { YK.showToast(`Yetersiz coin! ${YK.FINISH_PRICE} gerek.`); return; }
+          localStorage.removeItem(YK.PROGRESS_KEY); YK.showToast('🏆 Tebrikler! Oyun sıfırlandı!'); syncTop(); renderShop();
+        };
+        card.appendChild(btn); box.appendChild(card);
+      }
+    };
+    document.getElementById('btnShop').onclick = () => { renderShop(); document.getElementById('shopModal').classList.remove('hidden'); };
+    document.querySelectorAll('[data-shop-tab]').forEach(b => b.onclick = () => {
+      document.querySelectorAll('[data-shop-tab]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); shopTab = b.dataset.shopTab; renderShop();
+    });
+
+    // 18 Tema
+    const buildThemeGrid = () => {
+      const g = document.getElementById('themeGrid'); g.innerHTML = '';
+      YK.THEMES.forEach(t => {
+        const card = document.createElement('div'); card.className = 'theme-card' + (t.id === st.themeId ? ' active' : '');
+        const pv = document.createElement('canvas'); pv.width = 220; pv.height = 128;
+        const pctx = pv.getContext('2d'), grad = pctx.createLinearGradient(0,0,0,pv.height);
+        grad.addColorStop(0,t.bgTop); grad.addColorStop(1,t.bgBot);
+        pctx.fillStyle = grad; pctx.fillRect(0,0,pv.width,pv.height);
+        YK.drawCharacterSprite(pctx, pv.width/2, pv.height/2+6, st, 1, 0, 1.2, true, false, t);
+        const label = document.createElement('div'); label.className = 'theme-name'; label.textContent = t.name;
+        card.appendChild(pv); card.appendChild(label);
+        card.onclick = () => { st.themeId = t.id; YK.saveState(st); buildThemeGrid(); YK.showToast('Tema: ' + t.name); };
+        g.appendChild(card);
+      });
+    };
+    document.getElementById('btnTheme').onclick = () => { buildThemeGrid(); document.getElementById('themeModal').classList.remove('hidden'); };
+
+    // Panel
+    let panelAuth = false;
+    document.getElementById('btnPanel').onclick = () => {
+      document.getElementById('panelChapterInput').value = st.chapter;
+      document.getElementById('panelDiffInput').value = st.difficulty;
+      document.getElementById('panelModal').classList.remove('hidden');
+    };
+    document.getElementById('btnUnlockPanel').onclick = () => {
+      if (document.getElementById('panelPassInput').value.trim() === YK.PANEL_PASS) {
+        panelAuth = true;
+        document.getElementById('panelAuthBox').classList.add('hidden');
+        document.getElementById('panelControlsBox').classList.remove('hidden');
+        YK.showToast('🔓 Panel açıldı');
+      } else YK.showToast('❌ Hatalı şifre');
+    };
+    document.getElementById('btnPanelJump').onclick = () => {
+      if (!panelAuth) return;
+      st.chapter = Math.max(1, Math.min(1000, Math.floor(Number(document.getElementById('panelChapterInput').value) || 1)));
+      st.highestChapter = Math.max(st.highestChapter, st.chapter);
+      YK.saveState(st); YK.showToast('Bölüm ' + st.chapter + ' ayarlandı');
+    };
+    document.getElementById('btnPanelDiff').onclick = () => {
+      if (!panelAuth) return;
+      st.difficulty = Math.max(5, Math.min(99, Math.floor(Number(document.getElementById('panelDiffInput').value) || 5)));
+      YK.saveState(st); YK.showToast('Zorluk ' + st.difficulty + ' ayarlandı');
+    };
+
+    loadGlobalBoard().then(() => {
+      if (location.hash === '#oyunlar' && st.username) showGames();
+    });
+  </script>
+</body>
+</html>

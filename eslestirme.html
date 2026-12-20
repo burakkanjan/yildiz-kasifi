@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Uzay Kargo Eşleştirme</title>
+  <style>
+    body { display:flex; align-items:center; justify-content:center; padding:14px; }
+    .grid { width: min(740px, 94vw); max-height: 76vh; display: grid; gap: 10px; margin-top: 42px; }
+    .card { min-height: 68px; border-radius: 14px; border: 2px solid rgba(114,239,221,0.45); background: #1b274d; color: #fff; font-size: clamp(22px,4vw,38px); font-weight: 900; cursor: pointer; }
+    .card.open, .card.done { background: #2b59c3; border-color: #ffd166; }
+  </style>
+</head>
+<body class="bg-space">
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill">🧠 Uzay Kargo</div>
+      <div class="pill" id="mPill">Hamle: 0</div>
+      <div class="pill" id="sPill">⭐ 0</div>
+      <div class="pill coin-pill">🪙 <span id="coinVal">0</span></div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnPause">⏸️ Duraklat</button>
+      <button class="hud-btn" onclick="YK.openSwitchModal()">⚙️ Ayarlar</button>
+    </div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="pauseBox" class="overlay-bar hidden"><div class="overlay-card" style="width:min(420px,92vw);"><h2>⏸️ Mola / Duraklatıldı</h2><p id="pauseDesc">500 puan molası</p><button class="primary-btn" id="btnResume">Devam</button></div></div>
+  <div id="endBox" class="overlay-bar hidden">
+    <div class="overlay-card" style="width:min(420px,92vw);">
+      <h2>🎉 Tebrikler!</h2><p id="endDesc"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="primary-btn" onclick="location.reload()">Sonraki Seviye</button>
+        <a class="hud-btn" href="./index.html#oyunlar" style="padding:10px 16px;">Ana Sayfa</a>
+      </div>
+    </div>
+  </div>
+  <script src="./ortak.js"></script>
+  <script>
+    let st = YK.loadState(), lvl = Number(st.miniLevels.memory) || 1;
+    document.getElementById('coinVal').textContent = st.coins;
+    const all = ['🐱','🚀','🛸','⭐','🔋','🛡️','🪐','☄️','👽','🛰️','🌙','💎'];
+    const pairs = Math.min(all.length, 4 + (lvl-1)*2);
+    const icons = all.slice(0, pairs);
+    const deck = [...icons, ...icons].sort(() => Math.random()-0.5);
+    const grid = document.getElementById('grid');
+    grid.style.gridTemplateColumns = `repeat(${pairs<=8?4:6}, 1fr)`;
+
+
+    let paused = false, lastBreak = 0;
+    YK.setMusicContext('mini', true);
+    document.getElementById('btnPause').onclick = () => { paused = true; document.getElementById('pauseDesc').textContent = 'Oyun duraklatıldı.'; document.getElementById('pauseBox').classList.remove('hidden'); };
+
+    addEventListener('keydown', e => {
+      if (e.code === 'Escape') {
+        paused = !paused;
+        document.getElementById('pauseDesc').textContent = paused ? 'Oyun duraklatıldı (ESC).' : 'Devam ediliyor.';
+        document.getElementById('pauseBox').classList.toggle('hidden', !paused);
+        if (!paused && typeof step === 'function') requestAnimationFrame(step);
+      }
+    });
+    
+    document.getElementById('btnResume').onclick = () => { paused = false; document.getElementById('pauseBox').classList.add('hidden'); };
+
+    let first=null, lock=false, moves=0, matched=0, score=0;
+    deck.forEach(sym => {
+      const btn = document.createElement('button'); btn.className='card'; btn.textContent='❓';
+      btn.onclick = () => {
+        if (paused || lock || btn.classList.contains('open') || btn.classList.contains('done')) return;
+        btn.classList.add('open'); btn.textContent=sym;
+        if (!first) { first={btn,sym}; return; }
+        moves++; document.getElementById('mPill').textContent = 'Hamle: ' + moves;
+        if (first.sym === sym) {
+          first.btn.classList.add('done'); btn.classList.add('done');
+          matched++; const gain = 100 + (Number(st.upgrades.mem_bonus)||0)*30;
+          score += gain; st = YK.awardPoints(gain, 45);
+          document.getElementById('sPill').textContent = '⭐ ' + score;
+          document.getElementById('coinVal').textContent = st.coins;
+          YK.setMusicContext('mini', true);
+          const b = Math.floor(score / 500) * 500;
+          if (b >= 500 && b > lastBreak) { lastBreak = b; paused = true; document.getElementById('pauseDesc').textContent = `${b} puan molası!`; document.getElementById('pauseBox').classList.remove('hidden'); }
+          YK.beep(780,0.08,'triangle'); first=null;
+          if (matched === icons.length) {
+            YK.recordScore('memory','Uzay Kargo Eşleştirme',score,lvl);
+            st.miniLevels.memory = lvl+1; YK.saveState(st);
+            document.getElementById('endDesc').textContent = `${pairs*2} kartı ${moves} hamlede çözdün! Puan: ${score}`;
+            document.getElementById('endBox').classList.remove('hidden');
+          }
+        } else {
+          lock=true; const prev=first.btn; first=null;
+          setTimeout(()=>{ prev.classList.remove('open'); btn.classList.remove('open'); prev.textContent='❓'; btn.textContent='❓'; lock=false; }, 500);
+        }
+      };
+      grid.appendChild(btn);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Tuş Düzeni - Yıldız Kâşifi</title>
+  <style>
+    #previewCanvas { display:block; width:100vw; height:100vh; }
+    .top-center-bar {
+      position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+      z-index:40; background:rgba(14,22,48,0.94); border:2px solid #72efdd; border-radius:18px;
+      padding:10px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+      box-shadow:0 8px 24px rgba(0,0,0,0.45);
+    }
+    .top-center-bar label { font-size:12.5px; font-weight:800; color:#ffd166; white-space:nowrap; }
+    .controls-left { position:fixed; left:16px; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:12px; z-index:30; }
+    .steer-btn { width:64px; height:64px; border-radius:18px; border:3px solid rgba(255,255,255,0.65); background:rgba(20,32,64,0.82); color:#fff; font-size:28px; font-weight:900; cursor:pointer; }
+    .controls-right { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; z-index:30; }
+    .pedal-btn { width:78px; height:54px; border-radius:16px; border:3px solid rgba(255,255,255,0.7); color:#fff; font-weight:900; cursor:pointer; }
+    .pedal-gas { background:linear-gradient(180deg,rgba(46,204,113,0.88),rgba(27,133,72,0.94)); border-color:#a3f7c4; }
+    .pedal-rev { background:linear-gradient(180deg,rgba(231,76,60,0.88),rgba(169,50,38,0.94)); border-color:#ffb3ab; }
+    .selected-key {
+      outline: 3px solid #ffd166 !important;
+      box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.38), 0 0 18px #ffd166 !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="previewCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill">🎮 Tuş Düzeni Önizleme</div>
+      <div class="pill" id="selLabel">Seçili: Sol Tuş</div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnReset">Sıfırla</button>
+      <button class="primary-btn" id="btnSave" style="padding:6px 14px;">Kaydet ve Dön</button>
+    </div>
+  </div>
+
+  <div class="top-center-bar">
+    <label for="opRange">Şeffaflık: <span id="opVal">85%</span></label>
+    <input type="range" id="opRange" min="0.15" max="1" step="0.05" value="0.85" />
+    <label for="scRange">Boyut: <span id="scVal">1.00x</span></label>
+    <input type="range" id="scRange" min="0.6" max="1.5" step="0.05" value="1" />
+  </div>
+
+  <div class="controls-left" id="controlsLeft">
+    <button type="button" class="steer-btn" id="btnLeft">&lt;</button>
+    <button type="button" class="steer-btn" id="btnRight">&gt;</button>
+  </div>
+  <div class="controls-right" id="controlsRight">
+    <button type="button" class="pedal-btn pedal-gas" id="btnGas">GAZ</button>
+    <button type="button" class="pedal-btn pedal-rev" id="btnRev">GERİ</button>
+  </div>
+
+  <script src="./ortak.js"></script>
+  <script>
+    const canvas = document.getElementById('previewCanvas'), ctx = canvas.getContext('2d');
+    let st = YK.loadState();
+    const cl = {
+      scale: 1, opacity: 0.85, leftX: 16, leftY: 16, rightX: 16, rightY: 16,
+      buttons: {
+        btnLeft: { opacity: 0.85, scale: 1 },
+        btnRight: { opacity: 0.85, scale: 1 },
+        btnGas: { opacity: 0.85, scale: 1 },
+        btnRev: { opacity: 0.85, scale: 1 }
+      },
+      ...(st.controlsLayout || {})
+    };
+    cl.buttons = {
+      btnLeft: { opacity: cl.opacity, scale: 1, ...(cl.buttons?.btnLeft || {}) },
+      btnRight: { opacity: cl.opacity, scale: 1, ...(cl.buttons?.btnRight || {}) },
+      btnGas: { opacity: cl.opacity, scale: 1, ...(cl.buttons?.btnGas || {}) },
+      btnRev: { opacity: cl.opacity, scale: 1, ...(cl.buttons?.btnRev || {}) }
+    };
+
+    const names = { btnLeft: 'Sol Tuş', btnRight: 'Sağ Tuş', btnGas: 'GAZ', btnRev: 'GERİ' };
+    let selectedId = 'btnLeft';
+
+    const opRange = document.getElementById('opRange');
+    const scRange = document.getElementById('scRange');
+
+    function syncUI() {
+      document.getElementById('selLabel').textContent = 'Seçili: ' + names[selectedId];
+      Object.keys(names).forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.toggle('selected-key', id === selectedId);
+        const cfg = cl.buttons[id];
+        el.style.opacity = String(cfg.opacity);
+        el.style.transform = `scale(${cfg.scale})`;
+      });
+      const cur = cl.buttons[selectedId];
+      opRange.value = cur.opacity;
+      scRange.value = cur.scale;
+      document.getElementById('opVal').textContent = Math.round(cur.opacity * 100) + '%';
+      document.getElementById('scVal').textContent = Number(cur.scale).toFixed(2) + 'x';
+    }
+
+    Object.keys(names).forEach(id => {
+      document.getElementById(id).addEventListener('click', () => {
+        selectedId = id;
+        syncUI();
+      });
+    });
+
+    opRange.oninput = () => {
+      cl.buttons[selectedId].opacity = Number(opRange.value);
+      syncUI();
+    };
+    scRange.oninput = () => {
+      cl.buttons[selectedId].scale = Number(scRange.value);
+      syncUI();
+    };
+
+    document.getElementById('btnReset').onclick = () => {
+      cl.buttons = {
+        btnLeft: { opacity: 0.85, scale: 1 },
+        btnRight: { opacity: 0.85, scale: 1 },
+        btnGas: { opacity: 0.85, scale: 1 },
+        btnRev: { opacity: 0.85, scale: 1 }
+      };
+      syncUI();
+      YK.showToast('Varsayılan tuş düzeni yüklendi');
+    };
+
+    document.getElementById('btnSave').onclick = () => {
+      st = YK.loadState();
+      st.controlsLayout = { ...st.controlsLayout, ...cl };
+      YK.saveState(st);
+      location.href = './ana-oyun.html';
+    };
+
+    function drawStaticScene() {
+      const W = canvas.width = innerWidth, H = canvas.height = innerHeight;
+      const theme = YK.getTheme(st.themeId);
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, theme.bgTop); grad.addColorStop(1, theme.bgBot);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      const half = Math.min(Math.max(90, W * 0.35), (st.difficulty || 5) * YK.CHAR_SLOT_WIDTH * 0.5);
+      const left = W * 0.5 - half, right = W * 0.5 + half;
+      ctx.strokeStyle = theme.line; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(left, 0); ctx.lineTo(left, H); ctx.moveTo(right, 0); ctx.lineTo(right, H); ctx.stroke();
+      // Balon ve hareketsiz karakter
+      const px = W * 0.5, py = H * 0.48;
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, py + 22); ctx.lineTo(px, py + 29); ctx.stroke();
+      ctx.fillStyle = theme.balloon; ctx.strokeStyle = '#1b1412'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(px, py + 46, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      YK.drawCharacterSprite(ctx, px, py, st, 1, 0, 0.96, false, false);
+    }
+
+    addEventListener('resize', drawStaticScene);
+    drawStaticScene();
+    syncUI();
+  </script>
+</body>
+</html>

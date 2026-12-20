@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Skor Tablosu - Yıldız Kâşifi</title>
+  <style>body{display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;}</style>
+</head>
+<body class="bg-space">
+  <div class="modal-panel" style="width:min(720px,96vw);text-align:left;">
+    <div class="modal-header">
+      <h3>🏆 Skor Tablosu</h3>
+      <a class="primary-btn" href="./index.html#oyunlar">← Ana Sayfa</a>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="hud-btn" onclick="render('all')">Tümü</button>
+      <button class="hud-btn" onclick="render('main')">Ana Oyun</button>
+      <button class="hud-btn" onclick="render('meteor')">Meteor</button>
+      <button class="hud-btn" onclick="render('memory')">Eşleştirme</button>
+      <button class="hud-btn" onclick="render('laser')">Lazer</button>
+    </div>
+    <table class="leaderboard-table">
+      <thead><tr><th>#</th><th>Oyun</th><th>Kullanıcı</th><th>Mod</th><th>Puan</th><th>Sv.</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <script src="./ortak.js"></script>
+  <script>
+    function render(filter) {
+      const tb = document.getElementById('tb'); tb.innerHTML = '';
+      const list = YK.getScores(filter);
+      if (!list.length) { tb.innerHTML = '<tr><td colspan="6">Henüz kayıt yok.</td></tr>'; return; }
+      list.slice(0, 30).forEach((r, i) => {
+        tb.innerHTML += `<tr><td>${i+1}</td><td>${r.gameName||r.game}</td><td>${r.user}</td><td>${r.device}</td><td>${r.score}</td><td>${r.level}</td></tr>`;
+      });
+    }
+    render('all');
+  </script>
+</body>
+</html>

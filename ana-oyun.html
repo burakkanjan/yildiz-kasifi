@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Yıldız Kâşifi - Ana Oyun</title>
+  <style>
+    #gameCanvas { display:block; width:100vw; height:100vh; touch-action:none; }
+    .mola-bar-wrap { position:fixed; top:calc(40px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(230px,60vw); z-index:19; pointer-events:none; display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .mola-bar-track { width:100%; height:6px; background:rgba(15,23,46,0.85); border:1px solid rgba(114,239,221,0.5); border-radius:999px; overflow:hidden; }
+    .mola-bar-fill { height:100%; width:0%; background:linear-gradient(90deg,#72efdd,#ffd166); transition:width 0.15s ease; }
+    .mola-bar-label { font-size:10.5px; font-weight:700; color:#dbe6ff; }
+    .controls-left { position:fixed; left:16px; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:12px; z-index:25; }
+    .steer-btn { width:64px; height:64px; border-radius:18px; border:3px solid rgba(255,255,255,0.65); background:rgba(20,32,64,0.78); color:#fff; font-size:28px; font-weight:900; cursor:pointer; }
+    .controls-right { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; z-index:25; }
+    .pedal-btn { width:78px; height:54px; border-radius:16px; border:3px solid rgba(255,255,255,0.7); color:#fff; font-weight:900; cursor:pointer; }
+    .pedal-gas { background:linear-gradient(180deg,rgba(46,204,113,0.85),rgba(27,133,72,0.9)); border-color:#a3f7c4; }
+    .pedal-rev { background:linear-gradient(180deg,rgba(231,76,60,0.85),rgba(169,50,38,0.9)); border-color:#ffb3ab; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill" id="scorePill">⭐ Puan: <span id="scoreVal">0</span></div>
+      <div class="pill coin-pill">🪙 <span id="coinVal">0</span></div>
+      <div class="pill">🏁 <span id="chapterVal">1</span>/1000</div>
+      <div class="pill">📏 <span id="altVal">0</span>m</div>
+      <div class="pill">⚡ <span id="diffVal">5</span></div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnPause">⏸️ Duraklat</button>
+      <button class="hud-btn" onclick="YK.openSwitchModal()">⚙️ Ayarlar</button>
+    </div>
+  </div>
+  <div class="mola-bar-wrap">
+    <div class="mola-bar-track"><div class="mola-bar-fill" id="molaBarFill"></div></div>
+    <div class="mola-bar-label" id="molaBarLabel">Molaya kalan: 500 puan</div>
+  </div>
+  <div class="controls-left" id="controlsLeft"><button class="steer-btn" id="btnLeft">&lt;</button><button class="steer-btn" id="btnRight">&gt;</button></div>
+  <div class="controls-right" id="controlsRight"><button class="pedal-btn pedal-gas" id="btnGas">GAZ</button><button class="pedal-btn pedal-rev" id="btnRev">GERİ</button></div>
+
+  <div id="pauseOverlay" class="overlay-bar hidden">
+    <div class="overlay-card" style="width:min(420px,92vw);">
+      <h2 id="pauseTitle">Mola</h2><p id="pauseDesc">Her şey yolunda mı?</p>
+      <button class="primary-btn" id="btnResume">Devam</button>
+    </div>
+  </div>
+
+  <script src="./ortak.js"></script>
+  <script>
+    const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+    const $ = id => document.getElementById(id);
+    let st = YK.loadState();
+    const isPc = () => st.device === 'desktop';
+    const upgLvl = id => Number(st.upgrades[id]) || 0;
+
+    let stageW = innerWidth, stageH = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    let score = 0, chapter = st.chapter || 1, difficulty = st.difficulty || 5;
+    let altitude = 0, scrollOffset = 0, lastFreezeMilestone = 0, isFrozen = false, freezeReason = 'milestone';
+    let shakeTimer = 0, happyTimer = 0, afkIdleTimer = 0, lastAfkX = 0, lastAfkY = 0;
+
+    const getCorridor = () => {
+      const fs = Boolean(document.fullscreenElement);
+      const half = Math.min(Math.max(80, stageW*0.5-16), (difficulty * YK.CHAR_SLOT_WIDTH)*0.5);
+      return { left: Math.max(16, stageW*0.5-half), right: Math.min(stageW-16, stageW*0.5+half), top: fs?66:82, bottom: fs?Math.max(200,stageH-18):Math.max(220,stageH-178) };
+    };
+    const nextDiff = () => Math.min(Math.max(5, Math.floor((stageW-32)/YK.CHAR_SLOT_WIDTH)), difficulty + (isPc()?2:1));
+
+    const player = { x: stageW*0.5, y: stageH*0.48, vx: 0, vy: 0, accel: 1650, maxSpeed: 390, facing: 1, bob: 0, balloonAlive: true, balloonRespawn: 0 };
+    const input = { left:false, right:false, gas:false, rev:false };
+    const bgStars = [], obstacles = [], collectibles = [], particles = [];
+    let obsTimer = 1.2, lastTime = performance.now();
+
+    const initStars = () => { bgStars.length=0; for(let i=0;i<(isPc()?75:55);i++) bgStars.push({x:Math.random()*stageW,y:Math.random()*stageH,r:0.9+Math.random()*2,speed:0.4+Math.random()*0.8,alpha:0.35+Math.random()*0.65}); };
+    const spawnCol = yPos => {
+      const c = getCorridor(), roll = Math.random(), isMega = roll < 0.04;
+      const pts = isMega ? (50 + upgLvl('mega_pts')*20) : (10 + upgLvl('star_pts')*5);
+      collectibles.push({ x: c.left+24+Math.random()*Math.max(28,c.right-c.left-48), y: yPos!==undefined?yPos:-30-Math.random()*80, r: isMega?24:15, points: pts, kind: isMega?'mega_star':(roll<0.28?'heart':'star'), bob: Math.random()*Math.PI*2 });
+    };
+    const spawnObs = () => { const c = getCorridor(); obstacles.push({ x: c.left+28+Math.random()*Math.max(28,c.right-c.left-56), y:-48, r:24, rot:Math.random()*Math.PI*2, rotSpd:(Math.random()-0.5)*2 }); };
+    const initCols = () => { collectibles.length=0; for(let i=0;i<6;i++) spawnCol(95+(i/6)*Math.max(120,stageH-220)); };
+    const addBurst = (x,y,color,n=10) => { for(let i=0;i<n;i++){ const a=(Math.PI*2*i)/n+Math.random()*0.35, s=70+Math.random()*130; particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:3+Math.random()*3,color,life:0.4}); } };
+
+    const handleResize = () => {
+      stageW=innerWidth; stageH=innerHeight; dpr=Math.min(devicePixelRatio||1,1.5);
+      canvas.width=Math.floor(stageW*dpr); canvas.height=Math.floor(stageH*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0); initStars();
+    };
+    addEventListener('resize', handleResize); handleResize(); initCols();
+
+    const syncHud = () => {
+      st = YK.loadState();
+      $('scoreVal').textContent = score; $('coinVal').textContent = st.coins;
+      $('chapterVal').textContent = chapter; $('diffVal').textContent = difficulty;
+      const rem = Math.max(0, (lastFreezeMilestone + YK.FREEZE_STEP) - Math.max(0, score));
+      $('molaBarFill').style.width = `${Math.max(0, Math.min(100, ((YK.FREEZE_STEP-rem)/YK.FREEZE_STEP)*100))}%`;
+      $('molaBarLabel').textContent = `Molaya kalan: ${rem} puan`;
+    };
+    YK.applyControlsLayout($('controlsLeft'), $('controlsRight'));
+    YK.setMusicContext('main', chapter);
+    syncHud();
+
+    const bind = (id, k) => {
+      const el = $(id);
+      el.addEventListener('pointerdown', e => { e.preventDefault(); input[k]=true; });
+      el.addEventListener('pointerup', e => { e.preventDefault(); input[k]=false; });
+      el.addEventListener('pointerleave', () => input[k]=false);
+      el.addEventListener('pointercancel', () => input[k]=false);
+    };
+    bind('btnLeft','left'); bind('btnRight','right'); bind('btnGas','gas'); bind('btnRev','rev');
+    addEventListener('keydown', e => {
+      if(e.code==='Escape'){ isFrozen=!isFrozen; freezeReason='manual'; $('pauseTitle').textContent=isFrozen?'Duraklatıldı':'Mola'; $('pauseDesc').textContent=isFrozen?'Oyun duraklatıldı (ESC).':'Her şey yolunda mı?'; $('pauseOverlay').classList.toggle('hidden',!isFrozen); return; }
+      if(e.code==='ArrowLeft'||e.code==='KeyA') input.left=true;
+      if(e.code==='ArrowRight'||e.code==='KeyD') input.right=true;
+      if(e.code==='ArrowUp'||e.code==='KeyW') input.gas=true;
+      if(e.code==='ArrowDown'||e.code==='KeyS') input.rev=true;
+    });
+    addEventListener('keyup', e => {
+      if(e.code==='ArrowLeft'||e.code==='KeyA') input.left=false;
+      if(e.code==='ArrowRight'||e.code==='KeyD') input.right=false;
+      if(e.code==='ArrowUp'||e.code==='KeyW') input.gas=false;
+      if(e.code==='ArrowDown'||e.code==='KeyS') input.rev=false;
+    });
+    $('btnPause').onclick = () => { isFrozen=true; freezeReason='manual'; $('pauseTitle').textContent='Duraklatıldı'; $('pauseDesc').textContent='Oyun duraklatıldı.'; $('pauseOverlay').classList.remove('hidden'); };
+    $('btnResume').onclick = () => {
+      isFrozen=false; afkIdleTimer=0; lastAfkX=player.x; lastAfkY=player.y; lastTime=performance.now();
+      $('pauseOverlay').classList.add('hidden');
+      if (freezeReason==='milestone') { difficulty=nextDiff(); st.difficulty=difficulty; YK.saveState(st); syncHud(); YK.showToast('Devam! Zorluk: '+difficulty); }
+    };
+
+    const checkMilestones = () => {
+      if (score >= YK.FREEZE_STEP) {
+        const m = Math.floor(score/YK.FREEZE_STEP)*YK.FREEZE_STEP;
+        if (m > lastFreezeMilestone) { lastFreezeMilestone=m; isFrozen=true; freezeReason='milestone'; $('pauseTitle').textContent='Mola'; $('pauseDesc').textContent='Her şey yolunda mı?'; $('pauseOverlay').classList.remove('hidden'); }
+      }
+      YK.recordScore('main','Ana Oyun',score,chapter);
+      if (score >= YK.CHAPTER_TARGET) {
+        chapter = chapter < YK.MAX_CHAPTERS ? chapter+1 : 1;
+        st.chapter=chapter; st.highestChapter=Math.max(st.highestChapter,chapter);
+        score=0; lastFreezeMilestone=0; difficulty=nextDiff(); st.difficulty=difficulty;
+        YK.saveState(st); obstacles.length=0; initCols(); YK.startMusicLoop(); YK.showToast('🎉 Bölüm '+chapter+'!');
+      }
+      YK.applyControlsLayout($('controlsLeft'), $('controlsRight'));
+      YK.setMusicContext('main', chapter);
+      syncHud();
+    };
+
+    const drawStar = (r) => { ctx.beginPath(); for(let i=0;i<10;i++){ const rad=i%2===0?r:r*0.48, a=(i*Math.PI)/5-Math.PI/2; if(i===0) ctx.moveTo(Math.cos(a)*rad,Math.sin(a)*rad); else ctx.lineTo(Math.cos(a)*rad,Math.sin(a)*rad); } ctx.closePath(); };
+
+    function loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now-lastTime)/1000)); lastTime = now;
+      if (happyTimer>0) happyTimer-=dt; if (shakeTimer>0) shakeTimer-=dt;
+      if (!isFrozen) {
+        const pcB = isPc()?1.06:1, bgSpd = (105+(input.gas?65:input.rev?-45:0))*pcB;
+        scrollOffset=(scrollOffset+bgSpd*dt)%60; altitude+=bgSpd*dt*0.14;
+        bgStars.forEach(s=>{ s.y+=bgSpd*s.speed*0.65*dt; if(s.y>stageH+4){s.y=-4; s.x=Math.random()*stageW;} });
+        const c = getCorridor();
+        let dx=(input.right?1:0)-(input.left?1:0), dy=(input.rev?1:0)-(input.gas?1:0);
+        if(dx||dy){ const l=Math.hypot(dx,dy); player.vx+=(dx/l)*player.accel*pcB*dt; player.vy+=(dy/l)*player.accel*pcB*dt; const sp=Math.hypot(player.vx,player.vy), mx=player.maxSpeed*pcB; if(sp>mx){player.vx=(player.vx/sp)*mx; player.vy=(player.vy/sp)*mx;} }
+        else { player.vx*=Math.pow(0.025,dt); player.vy*=Math.pow(0.025,dt); }
+        player.x=Math.max(c.left+26,Math.min(c.right-26,player.x+player.vx*dt));
+        player.y=Math.max(c.top+28,Math.min(c.bottom-58,player.y+player.vy*dt));
+        if(Math.abs(player.vx)>8) player.facing=player.vx>=0?1:-1;
+        player.bob+=dt*(Math.hypot(player.vx,player.vy)>15?9:3.2);
+        if(Math.hypot(player.x-lastAfkX,player.y-lastAfkY)>14){ lastAfkX=player.x; lastAfkY=player.y; afkIdleTimer=0; }
+        else if((afkIdleTimer+=dt)>=YK.AFK_SECONDS){ isFrozen=true; freezeReason='afk'; $('pauseTitle').textContent='AFK Tespit Edildi'; $('pauseDesc').textContent='15 saniye hareket etmediğin için oyun beklemeye alındı.'; $('pauseOverlay').classList.remove('hidden'); }
+        if(!player.balloonAlive && (player.balloonRespawn-=dt)<=0) player.balloonAlive=true;
+        if((obsTimer-=dt)<=0){ spawnObs(); obsTimer=Math.max(0.85,2.4-(difficulty-5)*0.08); }
+
+        const obsSpd=bgSpd*1.28+24+(difficulty-5)*4.5, bY=player.y+46;
+        for(let i=obstacles.length-1;i>=0;i--){
+          const o=obstacles[i]; o.y+=obsSpd*dt; o.rot+=o.rotSpd*dt;
+          if(Math.hypot(o.x-player.x,o.y-player.y)<o.r+25){
+            const pts=15+upgLvl('obs_pts')*8; score+=pts; st=YK.awardPoints(pts,45); happyTimer=0.4;
+            addBurst(o.x,o.y,'#ffd166',12); YK.beep(520,0.11,'square'); obstacles.splice(i,1); checkMilestones();
+          } else if(player.balloonAlive && Math.hypot(o.x-player.x,o.y-bY)<o.r+19){
+            player.balloonAlive=false; player.balloonRespawn=2.6; score-=50; shakeTimer=0.25;
+            addBurst(player.x,bY,'#ff5d8f',14); YK.beep(180,0.25,'sawtooth'); obstacles.splice(i,1);
+            YK.showToast('🎈 Balon patladı! -50 puan'); syncHud();
+          } else if(o.y>stageH+60) obstacles.splice(i,1);
+        }
+        for(let i=collectibles.length-1;i>=0;i--){
+          const it=collectibles[i]; it.y+=bgSpd*0.9*dt; it.bob+=dt*3;
+          if(Math.hypot(it.x-player.x,it.y-player.y)<it.r+27){
+            score+=it.points; st=YK.awardPoints(it.points,45); happyTimer=0.45;
+            addBurst(it.x,it.y,it.kind==='mega_star'?'#fff3b0':'#72efdd',it.kind==='mega_star'?22:8);
+            YK.beep(it.kind==='mega_star'?1046:780,0.1,'triangle');
+            if(it.kind==='mega_star') YK.showToast('🌟 Nadir Büyük Yıldız! +'+it.points);
+            collectibles.splice(i,1); spawnCol(); checkMilestones();
+          } else if(it.y>stageH+40){ collectibles.splice(i,1); spawnCol(); }
+        }
+        for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; if((p.life-=dt)<=0) particles.splice(i,1); }
+        $('altVal').textContent = Math.floor(altitude);
+      }
+
+      const theme = YK.getTheme(st.themeId), c = getCorridor(); ctx.save();
+      if(shakeTimer>0) ctx.translate((Math.random()-0.5)*9,(Math.random()-0.5)*9);
+      const bg=ctx.createLinearGradient(0,0,0,stageH); bg.addColorStop(0,theme.bgTop); bg.addColorStop(1,theme.bgBot);
+      ctx.fillStyle=bg; ctx.fillRect(0,0,stageW,stageH);
+      bgStars.forEach(s=>{ ctx.fillStyle=theme.star; ctx.globalAlpha=s.alpha; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill(); });
+      ctx.globalAlpha=1; ctx.strokeStyle=theme.line; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(c.left,0); ctx.lineTo(c.left,stageH); ctx.moveTo(c.right,0); ctx.lineTo(c.right,stageH); ctx.stroke();
+      collectibles.forEach(it=>{
+        ctx.save(); ctx.translate(it.x,it.y+Math.sin(it.bob)*4);
+        if(it.kind==='mega_star'){ ctx.rotate(it.bob*0.25); ctx.fillStyle='#fff3b0'; ctx.strokeStyle='#ff9f1c'; ctx.lineWidth=3; drawStar(it.r); ctx.fill(); ctx.stroke(); }
+        else { ctx.fillStyle=it.kind==='heart'?'#ff5d8f':'#ffd166'; ctx.strokeStyle='#1b1412'; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(0,0,it.r*0.72,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
+      });
+      obstacles.forEach(o=>{ ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.rot); ctx.fillStyle='#5c6378'; ctx.strokeStyle='#ff5d8f'; ctx.lineWidth=3; ctx.beginPath(); for(let k=0;k<8;k++){const a=(k*Math.PI*2)/8,r=k%2===0?o.r:o.r*0.78; if(k===0) ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r); else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);} ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); });
+      particles.forEach(p=>{ ctx.globalAlpha=Math.max(0,p.life*2.2); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+      ctx.globalAlpha=1;
+      const bobY=Math.sin(player.bob)*4;
+      if(player.balloonAlive){ ctx.strokeStyle='rgba(255,255,255,0.75)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(player.x,player.y+22+bobY); ctx.lineTo(player.x,player.y+46+bobY*0.6-17); ctx.stroke(); ctx.fillStyle=theme.balloon; ctx.strokeStyle='#1b1412'; ctx.lineWidth=2.6; ctx.beginPath(); ctx.arc(player.x,player.y+46+bobY*0.6,18,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+      YK.drawCharacterSprite(ctx, player.x, player.y, st, player.facing, bobY, 0.96, happyTimer>0, input.gas);
+      ctx.restore();
+      YK.setMusicContext('main', chapter); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="stylesheet" href="./ortak.css" />
+  <title>Lazer Hedef Vurma</title>
+  <style>canvas{display:block;width:100vw;height:100vh;touch-action:none;}</style>
+</head>
+<body class="bg-space">
+  <canvas id="c"></canvas>
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill">🎯 Lazer Hedef</div>
+      <div class="pill" id="tPill">⏱️ 30s</div>
+      <div class="pill" id="sPill">⭐ 0</div>
+      <div class="pill coin-pill">🪙 <span id="coinVal">0</span> (60p=1🪙)</div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnPause">⏸️ Duraklat</button>
+      <button class="hud-btn" onclick="YK.openSwitchModal()">⚙️ Ayarlar</button>
+    </div>
+  </div>
+  <div id="pauseBox" class="overlay-bar hidden"><div class="overlay-card" style="width:min(420px,92vw);"><h2>⏸️ Mola / Duraklatıldı</h2><p id="pauseDesc">500 puan molası</p><button class="primary-btn" id="btnResume">Devam</button></div></div>
+  <div id="endBox" class="overlay-bar hidden">
+    <div class="overlay-card" style="width:min(420px,92vw);">
+      <h2>⏱️ Süre Bitti!</h2><p id="endDesc"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="primary-btn" onclick="location.reload()">Tekrar Oyna</button>
+        <a class="hud-btn" href="./index.html#oyunlar" style="padding:10px 16px;">Ana Sayfa</a>
+      </div>
+    </div>
+  </div>
+  <script src="./ortak.js"></script>
+  <script>
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    let W=innerWidth, H=innerHeight;
+    const resize=()=>{W=c.width=innerWidth; H=c.height=innerHeight;};
+    resize(); addEventListener('resize', resize);
+
+    let st = YK.loadState(), lvl = Number(st.miniLevels.laser) || 1;
+    let timeLeft = 30, score = 0, active = true;
+    document.getElementById('coinVal').textContent = st.coins;
+    const targets = [], lasers = [];
+    const targetR = Math.max(15, 28-(lvl-1)*2), targetTTL = Math.max(55, 135-(lvl-1)*14);
+    const spawn = () => targets.push({ x: 60+Math.random()*(W-120), y: 80+Math.random()*(H-160), r: targetR, ttl: targetTTL });
+    spawn(); spawn(); spawn();
+
+
+    let paused = false, lastBreak = 0;
+    YK.setMusicContext('mini', true);
+    document.getElementById('btnPause').onclick = () => { if (!active) return; paused = true; document.getElementById('pauseDesc').textContent = 'Oyun duraklatıldı.'; document.getElementById('pauseBox').classList.remove('hidden'); };
+
+    addEventListener('keydown', e => {
+      if (e.code === 'Escape') {
+        paused = !paused;
+        document.getElementById('pauseDesc').textContent = paused ? 'Oyun duraklatıldı (ESC).' : 'Devam ediliyor.';
+        document.getElementById('pauseBox').classList.toggle('hidden', !paused);
+        if (!paused && typeof step === 'function') requestAnimationFrame(step);
+      }
+    });
+    
+    document.getElementById('btnResume').onclick = () => { paused = false; document.getElementById('pauseBox').classList.add('hidden'); requestAnimationFrame(step); };
+
+    c.addEventListener('pointerdown', e => {
+      if (!active || paused) return;
+      const px = e.clientX, py = e.clientY;
+      lasers.push({ x: px, y: py, life: 8 }); YK.beep(520,0.07,'square');
+      for (let i=targets.length-1; i>=0; i--) {
+        const t = targets[i];
+        if (Math.hypot(px-t.x, py-t.y) <= t.r+14) {
+          targets.splice(i,1);
+          const gain = 25 + (Number(st.upgrades.laser_pts)||0)*10 + (lvl-1)*5;
+          score += gain;
+          // SADECE LAZER OYUNUNDA: 60 PUAN = 1 COIN
+          st = YK.awardPoints(gain, 60);
+          document.getElementById('sPill').textContent = '⭐ ' + score;
+          document.getElementById('coinVal').textContent = st.coins;
+          YK.setMusicContext('mini', true);
+          const b = Math.floor(score / 500) * 500;
+          if (b >= 500 && b > lastBreak) { lastBreak = b; paused = true; document.getElementById('pauseDesc').textContent = `${b} puan molası!`; document.getElementById('pauseBox').classList.remove('hidden'); }
+          spawn(); break;
+        }
+      }
+    });
+
+    setInterval(() => {
+      if (!active || paused) return;
+      timeLeft--; document.getElementById('tPill').textContent = '⏱️ ' + timeLeft + 's';
+      if (timeLeft <= 0) {
+        active = false; YK.recordScore('laser','Lazer Hedef Vurma',score,lvl);
+        if (score >= 200+lvl*80) { st.miniLevels.laser = lvl+1; YK.saveState(st); }
+        document.getElementById('endDesc').textContent = `Puan: ${score} (60 puan = 1 coin)`;
+        document.getElementById('endBox').classList.remove('hidden');
+      }
+    }, 1000);
+
+    setInterval(() => { if (active && targets.length < 6) spawn(); }, Math.max(420, 820-(lvl-1)*65));
+
+    function step() {
+      if (!active || paused) return;
+      ctx.clearRect(0,0,W,H);
+      for (let i=targets.length-1; i>=0; i--) {
+        const t = targets[i]; t.ttl--;
+        ctx.fillStyle='#f43f5e'; ctx.beginPath(); ctx.arc(t.x,t.y,t.r,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(t.x,t.y,t.r*0.35,0,Math.PI*2); ctx.fill();
+        if (t.ttl <= 0) targets.splice(i,1);
+      }
+      for (let i=lasers.length-1; i>=0; i--) {
+        const l = lasers[i]; ctx.strokeStyle='#72efdd'; ctx.lineWidth=4;
+        ctx.beginPath(); ctx.moveTo(W/2,H); ctx.lineTo(l.x,l.y); ctx.stroke();
+        if (--l.life <= 0) lasers.splice(i,1);
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>
